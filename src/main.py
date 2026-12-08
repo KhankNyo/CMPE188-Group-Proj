@@ -4,6 +4,8 @@ import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn import svm, metrics
 import tensorflow as tf
 from tensorflow.keras import layers, models
 import matplotlib.pyplot as plt
@@ -44,7 +46,7 @@ def preprocess(data):
     campaign_scaler = StandardScaler()
     pdays_scaler = MinMaxScaler()
     previous_scaler = MinMaxScaler()
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=1.0/5.0, random_state=42)
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=1.0/5.0, random_state=42, stratify=y)
     X_train[["age"]] = age_scaler.fit_transform(X_train[["age"]])
     X_train[["balance"]] = balance_scaler.fit_transform(X_train[["balance"]])
     X_train[["campaign"]] = campaign_scaler.fit_transform(X_train[["campaign"]])
@@ -90,6 +92,36 @@ def plot_training_history(history):
     plt.tight_layout()
     plt.show()
 
+def print_stats(name, y_test, y_pred):
+    print(f"""
+          {name} stats:
+Accuracy score:   {metrics.accuracy_score(y_test, y_pred)}
+precision score:  {metrics.precision_score(y_test, y_pred)}, 
+recall score:     {metrics.recall_score(y_test, y_pred)}, 
+f1 score:         {metrics.f1_score(y_test, y_pred)}, 
+Confusion Matrix: \n{metrics.confusion_matrix(y_test, y_pred)}
+    """)
+
+
+
+def plot_logr_stats(X_train, y_train, X_test, y_test):
+    logr = LogisticRegression(max_iter=200)
+    logr.fit(X_train, y_train)
+
+    # low threshold to prioritize recall since it's for bank marketing, need low false negative
+    threshold = 0.11
+
+    # y_pred_train = logr.predict(X_train)
+    probs = logr.predict_proba(X_train)[:, 1]
+    y_pred_train = (probs >= threshold).astype(int)
+
+    # y_pred = logr.predict(X_test)
+    probs = logr.predict_proba(X_test)[:, 1]
+    y_pred = (probs >= threshold).astype(int)
+
+    print_stats("Logistic regression training", y_train, y_pred_train)
+    print_stats("Logistic regression testing", y_test, y_pred)
+
 
 def main():
     data = read_data("dataset/07_bank_marketing_train.csv")
@@ -102,13 +134,14 @@ def main():
     print(X_test)
     print(y_train)
     print(y_test)
+
     model = create_model(X_col, y_col)
     model.summary()
     model_history = model.fit(X_train, y_train, epochs=30, validation_data=(X_test, y_test), batch_size=64)
-
     plot_training_history(model_history)
 
-    print("Hello, world\n")
+    plot_logr_stats(X_train, y_train, X_test, y_test)
+
 
 
 if __name__=="__main__":
