@@ -12,6 +12,28 @@ from tensorflow.keras import layers, models
 import matplotlib.pyplot as plt
 
 
+
+def plot_XvsY(df):
+    df = df.copy()
+    df["age_buckets"] = pd.cut(df["age"], bins=[0, 18, 24, 34, 44, 54, 64, 120])
+    groups = df.groupby('age_buckets')['y']
+
+    # count of people in age groups
+    age_count = groups.size()
+    age_count.plot(kind='bar', title='people count by age groups')
+    plt.ylabel('number of people')
+    plt.xticks(rotation=0)
+    plt.show()
+
+    # age group vs marketing success
+    marketing_prob = (groups.sum() / groups.size())
+    marketing_prob.plot(kind='bar', title='age vs bank marketing success')
+    plt.ylabel('y')
+    plt.xticks(rotation=0)
+    plt.show()
+
+
+
 def force_numeric_col(df, col_name):
     df[col_name] = pd.to_numeric(df[col_name], errors="raise")
 
@@ -39,8 +61,10 @@ def preprocess(data):
     non_numeric_cols = data.select_dtypes(exclude='number').columns.tolist()
     print("non num: ", non_numeric_cols)
 
+    plot_XvsY(data)
     y = data["y"]
     X = data.drop(columns="y")
+
 
     age_scaler = StandardScaler()
     balance_scaler = StandardScaler()
@@ -156,8 +180,6 @@ def main():
     svm = SVC(kernel='rbf', C=1.0, gamma='scale')
     svm.fit(X_train, y_train)
     print_model_stats("SVM", svm, svm_prob, X_train, y_train, X_test, y_test, threshold)
-
-
 
 
 if __name__=="__main__":
