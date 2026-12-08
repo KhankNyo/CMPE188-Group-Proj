@@ -5,7 +5,8 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from sklearn.linear_model import LogisticRegression
-from sklearn import svm, metrics
+from sklearn import metrics
+from sklearn.svm import SVC
 import tensorflow as tf
 from tensorflow.keras import layers, models
 import matplotlib.pyplot as plt
@@ -92,6 +93,7 @@ def plot_training_history(history):
     plt.tight_layout()
     plt.show()
 
+
 def print_stats(name, y_test, y_pred):
     print(f"""
           {name} stats:
@@ -102,25 +104,25 @@ f1 score:         {metrics.f1_score(y_test, y_pred)},
 Confusion Matrix: \n{metrics.confusion_matrix(y_test, y_pred)}
     """)
 
+def linear_prob(model, X):
+    return model.predict_proba(X)[:,1]
 
+def nn_prob(model, X):
+    probs = model.predict(X)
+    return MinMaxScaler().fit_transform(probs)
 
-def plot_logr_stats(X_train, y_train, X_test, y_test):
-    logr = LogisticRegression(max_iter=200)
-    logr.fit(X_train, y_train)
+def svm_prob(model, X):
+    return model.predict(X)
 
-    # low threshold to prioritize recall since it's for bank marketing, need low false negative
-    threshold = 0.11
-
-    # y_pred_train = logr.predict(X_train)
-    probs = logr.predict_proba(X_train)[:, 1]
+def print_model_stats(name, model, get_prob, X_train, y_train, X_test, y_test, threshold):
+    probs = get_prob(model, X_train)
     y_pred_train = (probs >= threshold).astype(int)
 
-    # y_pred = logr.predict(X_test)
-    probs = logr.predict_proba(X_test)[:, 1]
+    probs = get_prob(model, X_test)
     y_pred = (probs >= threshold).astype(int)
 
-    print_stats("Logistic regression training", y_train, y_pred_train)
-    print_stats("Logistic regression testing", y_test, y_pred)
+    print_stats(name + " training", y_train, y_pred_train)
+    print_stats(name + " testing", y_test, y_pred)
 
 
 def main():
@@ -135,12 +137,26 @@ def main():
     print(y_train)
     print(y_test)
 
+    # low threshold to prioritize recall since it's for bank marketing, need low false negative
+    threshold = 0.11
+
+    # nn
     model = create_model(X_col, y_col)
     model.summary()
     model_history = model.fit(X_train, y_train, epochs=30, validation_data=(X_test, y_test), batch_size=64)
-    plot_training_history(model_history)
+    # plot_training_history(model_history)
+    print_model_stats("neural network", model, nn_prob, X_train, y_train, X_test, y_test, threshold)
 
-    plot_logr_stats(X_train, y_train, X_test, y_test)
+    # logistic regression
+    logr = LogisticRegression(max_iter=200)
+    logr.fit(X_train, y_train)
+    print_model_stats("logistic regression", logr, linear_prob, X_train, y_train, X_test, y_test, threshold)
+
+    # svm
+    svm = SVC(kernel='rbf', C=1.0, gamma='scale')
+    svm.fit(X_train, y_train)
+    print_model_stats("SVM", svm, svm_prob, X_train, y_train, X_test, y_test, threshold)
+
 
 
 

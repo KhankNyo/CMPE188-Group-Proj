@@ -11,7 +11,7 @@ def create_model(input_count, output_count):
         layers.Dense(8),
         layers.Activation('relu'),
 
-        layers.Dense(2),
+        layers.Dense(4),
         layers.Activation('relu'),
 
         # output
